@@ -1,0 +1,6 @@
+name,final_lines,step_ambiguous,multiple_origins,oldest_possible,multiple_versions,max_origins
+dataclasses.py,1630,52,47,1263,40,10
+argparse.py,2669,20,20,2455,13,4
+inspect.py,3425,69,66,3048,60,8
+random.py,1070,54,53,874,52,4
+statistics.py,1807,75,75,1396,75,3

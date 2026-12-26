@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lineage Lens / exact line ancestry</title>
+<style>
+:root { color-scheme: dark; font-family: Inter, "Segoe UI", sans-serif; background: #0c111b; color: #d9e4ec; }
+* {box-sizing: border-box}
+body {margin:0}
+header {padding:30px 4vw 22px; border-bottom:1px solid #253343; background:#101b28}
+.brand {font-size:13px; letter-spacing:.18em; color:#50d5c5; font-weight:800; text-transform:uppercase}
+h1 {font-size:32px; letter-spacing:-.04em; margin:9px 0 7px; font-weight:700}
+.sub {color:#97aaba; margin:0; line-height:1.5}
+main {padding:26px 4vw 60px; max-width:1720px; margin:auto}
+.metrics {display:flex; gap:10px; flex-wrap:wrap; margin-bottom:22px}
+.metric {border:1px solid #263647; background:#152231; padding:14px 18px; min-width:145px; flex:1}
+.metric strong {display:block; font-size:23px; color:#fff; margin-bottom:3px}
+.metric span {font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#95b2c0}
+.toolbar {display:flex; align-items:center; gap:10px; margin:0 0 12px; flex-wrap:wrap}
+input {background:#13202d; color:#e9f2f5; border:1px solid #385064; border-radius:4px; padding:10px 12px; min-width:220px; font-size:14px}
+button {background:#1e3040; border:1px solid #375064; padding:9px 13px; color:#cde7e7; cursor:pointer; border-radius:4px; font-weight:600}
+button.active {background:#137d78; border-color:#42c9bc; color:white}
+button:hover {border-color:#72d4d0}
+small {color:#98aebd}
+.workspace {display:grid; grid-template-columns:minmax(420px,1.6fr) minmax(300px,1fr); gap:16px}
+.panel {border:1px solid #293a49; min-width:0; background:#111c29}
+.panel h2 {font-size:13px; color:#9fc8d1; padding:15px 16px; margin:0; border-bottom:1px solid #293a49}
+.filename {color:#e2faf4; font-family:ui-monospace,SFMono-Regular,monospace}
+.lines {height:min(67vh,810px); overflow:auto}
+.line {display:flex; font-family:ui-monospace,SFMono-Regular,monospace; font-size:12px; white-space:pre; min-height:29px; line-height:29px; cursor:pointer; border-left:3px solid transparent}
+.line:hover,.line.selected {background:#213849}
+.line.selected {border-left-color:#42d4c0}
+.line .no {min-width:50px; text-align:right; padding-right:12px; color:#748b99; flex:none}
+.line .tag {font-size:10px; font-weight:bold; width:100px; flex:none; letter-spacing:.05em}
+.line .text {overflow:hidden; text-overflow:ellipsis; padding-right:9px}
+.tag.forced {color:#78d4bb}
+.tag.ambiguous {color:#e7be6c}
+.tag.new {color:#b7a8eb}
+.details {padding:17px 20px; line-height:1.6; overflow-wrap:anywhere}
+.details h3 {font-size:19px; margin:0 0 10px; color:#fff}
+.details .source {padding:8px 10px; margin:6px 0; background:#1b2c3b; border-left:3px solid #e7be6c; font:12px ui-monospace,monospace}
+.details code {color:#e1edff; white-space:pre-wrap}
+.note {color:#aabcc9; margin-top:18px; padding-top:14px; border-top:1px solid #334351; font-size:13px}
+@media(max-width:850px) {.workspace{grid-template-columns:1fr}.lines{height:420px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">Lineage Lens <span style="color:#8b9caa">/ exact analysis</span></div>
+<h1>Where did this line come from?</h1>
+<p class="sub">Every origin consistent with a minimum-edit line alignment. Select a line to inspect its possibilities.</p>
+</header>
+<main>
+<div class="metrics" id="metrics"></div>
+<div class="toolbar"><input id="search" type="search" placeholder="Search lines" aria-label="Search lines">
+<button class="active" data-filter="all">All lines</button>
+<button data-filter="ambiguous">Ambiguous</button>
+<button data-filter="new">Possibly new</button>
+<small id="visible"></small></div>
+<div class="workspace">
+<section class="panel"><h2>Final revision <span class="filename" id="file"></span></h2><div class="lines" id="lines"></div></section>
+<aside class="panel"><h2>Origin explorer</h2><div class="details" id="detail"></div></aside>
+</div>
+</main>
+<script>
+const data = /*__PAYLOAD__*/null;
+const file = data.revisions.at(-1);
+document.querySelector("#file").textContent = file.name;
+const steps = data.steps;
+const last = steps.at(-1);
+const cards = [
+  [file.lines, "Final lines"],[last.lcs, "Unchanged matches"],
+  [last.edits, "Minimum edits"],[last.ambiguous, "Ambiguous in last step"],
+  [last.forced, "Forced matches"],[steps.length, "Transitions"]
+];
+for (const [value,label] of cards) {
+  const card=document.createElement("div");card.className="metric";
+  const strong=document.createElement("strong");strong.textContent=value;
+  const span=document.createElement("span");span.textContent=label;
+  card.append(strong,span);document.querySelector("#metrics").append(card);
+}
+const elements = {lines:document.querySelector("#lines"),detail:document.querySelector("#detail"),
+ search:document.querySelector("#search"),visible:document.querySelector("#visible")};
+let mode="all", selected=-1;
+function label(line) {
+  if (line.origins.length===1 && line.origins[0][0]===data.revisions.length-1) return "NEW";
+  return line.origins.length>1 ? "AMBIGUOUS" : "FORCED";
+}
+function show(index) {
+  selected=index;const line=data.lines[index];
+  elements.detail.replaceChildren();
+  const title=document.createElement("h3");title.textContent="Line "+line.number;
+  const body=document.createElement("code");body.textContent=line.text || "(blank line)";
+  const intro=document.createElement("p");
+  intro.textContent=line.origins.length===1?"One possible origin":"Possible origins ("+line.origins.length+")";
+  elements.detail.append(title,body,intro);
+  for (const [version,row] of line.origins) {
+    const origin=document.createElement("div");origin.className="source";
+    origin.textContent="Revision "+(version+1)+" / "+data.revisions[version].name+" · line "+row+(version===data.revisions.length-1?" · inserted":"");
+    elements.detail.append(origin);
+  }
+  const note=document.createElement("p");note.className="note";
+  note.textContent="Origins are possible positions in these snapshots. Matching text cannot establish which line an author intended to keep.";
+  elements.detail.append(note);
+  draw();
+}
+function draw() {
+  elements.lines.replaceChildren();
+  const query=elements.search.value.toLowerCase();
+  let shown=0;
+  data.lines.forEach((line,index)=>{
+    const state=label(line);
+    if ((mode==="ambiguous" && state!=="AMBIGUOUS") ||
+        (mode==="new" && !line.origins.some(p=>p[0]===data.revisions.length-1)) ||
+        !line.text.toLowerCase().includes(query)) return;
+    shown++;
+    const item=document.createElement("div");item.className="line"+(selected===index?" selected":"");
+    const no=document.createElement("span");no.className="no";no.textContent=line.number;
+    const tag=document.createElement("span");tag.className="tag "+state.toLowerCase();tag.textContent=state;
+    const content=document.createElement("span");content.className="text";content.textContent=line.text||" ";
+    item.append(no,tag,content);item.title="Line "+line.number;item.onclick=()=>show(index);
+    elements.lines.append(item);
+  });
+  elements.visible.textContent=shown+" / "+data.lines.length+" lines";
+}
+elements.search.addEventListener("input",draw);
+document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelector("button.active").classList.remove("active");
+  button.classList.add("active");mode=button.dataset.filter;draw();
+}));
+draw();
+if (data.lines.length) show(0);
+else elements.detail.textContent="Empty final revision.";
+</script>
+</body>
+</html>

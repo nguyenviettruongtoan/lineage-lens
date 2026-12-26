@@ -1,0 +1,8 @@
+[package]
+name = "lineage-lens"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Exact uncertainty in unchanged-line ancestry across code revisions"
+
+[dependencies]

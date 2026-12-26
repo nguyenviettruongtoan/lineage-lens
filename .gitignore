@@ -1,0 +1,6 @@
+/target/
+/build/
+/tmp/
+/report.html
+__pycache__/
+.venv/
